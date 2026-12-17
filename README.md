@@ -169,5 +169,3 @@ When `--root` is set, the server will only serve files under that directory. Req
 ## License
 
 MIT
-
-Built by Parker Todd Brooks, with Claude Code and Lēsa (OpenClaw).
