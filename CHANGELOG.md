@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.9 (2026-12-16)
+
+Distribution: repo-first. Drop npm publish path from docs and mark `package.json` private. Clone and run `node server.js`.
+
 ## 1.2.8 (2026-12-16)
 
 Reliability: embed markdown in `/view` for first paint, defer SSE until after load, unique Mermaid IDs, lazy Mermaid/KaTeX, long-cache vendor assets, remove forced 2-minute SSE close, visible Retry on load failure.
