@@ -219,6 +219,7 @@
             height: 100vh;
             display: flex;
             flex-direction: column;
+            overflow: hidden; /* keep header fixed; only #content scrolls */
         }
 
         #header {
@@ -499,6 +500,8 @@
         #markdown-container {
             flex: 1;
             min-width: 0;
+            min-height: 100%;
+            align-self: stretch;
         }
 
         #markdown-content {
@@ -941,10 +944,39 @@
             });
         }
 
+        function setupInDocAnchors() {
+            const content = document.getElementById('markdown-content');
+            if (!content || content.dataset.anchorNav === '1') return;
+            content.dataset.anchorNav = '1';
+            content.addEventListener('click', (e) => {
+                const a = e.target.closest('a[href^="#"]');
+                if (!a) return;
+                const href = a.getAttribute('href');
+                if (!href || href === '#') return;
+                if (navigateToHash(href)) {
+                    e.preventDefault();
+                    history.pushState(null, null, href);
+                }
+            });
+        }
+
+        function keepChromePinned() {
+            window.scrollTo(0, 0);
+            document.documentElement.scrollTop = 0;
+            document.body.scrollTop = 0;
+            const viewer = document.getElementById('viewer-container');
+            if (viewer) viewer.scrollTop = 0;
+        }
+
         // Initialize
         document.addEventListener('DOMContentLoaded', () => {
             setupDragAndDrop();
             loadThemePreference();
+            // Native hash jumps can scroll the page and hide the header in Safari
+            window.addEventListener('hashchange', () => {
+                keepChromePinned();
+                navigateToHash(location.hash);
+            });
         });
 
         function handleHomeFileSelect(event) {
@@ -1137,12 +1169,12 @@
                 }
             }
 
-            // Generate Table of Contents and show it
+            // Heading IDs first so TOC and in-doc anchors share stable targets
+            addHeadingIds();
             generateTOC();
             document.getElementById('toc-sidebar').classList.add('visible');
-
-            // Add IDs to headings for TOC links
-            addHeadingIds();
+            setupInDocAnchors();
+            if (location.hash) navigateToHash(location.hash);
         }
 
         function addHeadingIds() {
@@ -1158,6 +1190,29 @@
                     heading.id = id || `heading-${index}`;
                 }
             });
+        }
+
+        // Scroll only inside #content so the header bar never leaves the viewport.
+        // scrollIntoView in Safari can walk up and scroll #viewer-container / the page.
+        function scrollToHeading(heading) {
+            const scroller = document.getElementById('content');
+            if (!scroller || !heading) return;
+            keepChromePinned();
+            const offset = 12;
+            const top = heading.getBoundingClientRect().top
+                - scroller.getBoundingClientRect().top
+                + scroller.scrollTop
+                - offset;
+            scroller.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+        }
+
+        function navigateToHash(hash) {
+            if (!hash || hash === '#') return false;
+            const id = decodeURIComponent(hash.replace(/^#/, ''));
+            const heading = document.getElementById(id);
+            if (!heading) return false;
+            scrollToHeading(heading);
+            return true;
         }
 
         function generateTOC() {
@@ -1180,9 +1235,7 @@
 
                 a.addEventListener('click', (e) => {
                     e.preventDefault();
-                    heading.scrollIntoView({ behavior: 'smooth', block: 'start' });
-
-                    // Update URL without scrolling
+                    scrollToHeading(heading);
                     history.pushState(null, null, `#${heading.id}`);
                 });
 
