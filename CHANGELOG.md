@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.11 (2026-12-16)
+
+Fix TOC and in-doc anchor clicks scrolling the page in Safari (header bar disappearing). Scroll only `#content`.
+
 ## 1.2.10 (2026-12-16)
 
 Harden `--root` with `path.relative` so sibling paths like `/project-evil` are not treated as inside `/project`.
