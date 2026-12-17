@@ -1,20 +1,36 @@
 ###### WIP Computer
 # Live .md Viewer
 
-Live markdown viewer for AI pair-editing. When you collaborate, the updates render instantly. Works with any AI agent and web browser.
+Keep a Markdown file open in your browser while you edit it with an AI assistant. MDView runs locally and updates the page each time the file is saved.
 
-**Repo only.** Clone this repository and run it with Node. No npm package publish.
+[Release notes for v1.3.0](CHANGELOG.md) · [Sample Markdown file](demo/demo.md)
 
 ## How It Works
 
-1. Clone this repo (or use your existing checkout)
-2. Start the server with Node
-3. Open any `.md` file in the viewer URL
-4. Every save re-renders instantly. No refresh needed.
+Open a file with the [viewer URL](#open-a-file). **Live** means MDView is connected and watching the file. The header shows when the file changes or the connection drops.
 
-Open multiple tabs to work on multiple documents at once.
+- **Read at your own pace.** If someone adds a paragraph above the one you’re reading, your paragraph stays in place.
+- **Watch new writing appear.** Scroll all the way down. When someone adds text at the end and saves, the page moves to show it. Scroll up to pause this behavior. Return to the bottom to resume.
+- **Find an edit.** Changed passages briefly turn green. The table of contents highlights your current section and marks recently edited sections with green dots. Click a heading to jump there.
+
+You can scroll the last paragraph up to the middle of the window. Each tab follows its own file.
+
+**Quick View** opens a snapshot when you choose or drop a file. To see future saves, open the file by its path instead.
+
+## Inspect an image or diagram
+
+Click an unlinked image or Mermaid diagram, or focus it and press `Enter`.
+
+| Action | Controls |
+| --- | --- |
+| Zoom | Scroll wheel, `+` or `-` |
+| Pan | Drag or use the arrow keys |
+| Fit to the window | `0` |
+| Return to your place | `Esc` or **Close** |
 
 ## Install
+
+Run MDView from a Git clone with Node.js. The old npm package is no longer maintained.
 
 ```bash
 git clone https://github.com/wipcomputer/wip-markdown-viewer.git
@@ -68,19 +84,13 @@ If your tool reads a project-level instruction file... it works. The snippet is 
 
 ## Features
 
-- **Live reading.** Saves briefly highlight changed blocks. The reader keeps your place, or follows new text when you are already at the bottom.
-- **Activity.** Live indicates a connected file. The header shows updates and reconnections. Quick View is a static snapshot.
-- **Outline.** The current heading is highlighted. Green dots show recent edits in other sections.
-- **Media.** Click an unlinked image or Mermaid diagram, or focus it and press Enter. Use the wheel or + and - to zoom, drag or use arrow keys to pan, 0 to fit and Escape to close.
-- **Multi-file:** each tab watches its own file independently
 - **GitHub Flavored Markdown:** tables, task lists, strikethrough
 - **Syntax highlighting:** 180+ languages via highlight.js
 - **Dark mode:** light and dark themes
 - **Table of contents:** auto-generated from headings
 - **Mermaid diagrams:** flowcharts, sequence diagrams, and more
 - **Math equations:** KaTeX rendering for LaTeX
-- **Drag and drop:** drop any .md file onto the homepage to view it
-- **Zero external requests:** all dependencies bundled locally, no CDN calls
+- **Local rendering:** MDView bundles its rendering libraries and fonts. Images linked from other sites still load from those sites.
 
 ## For AI Agents
 

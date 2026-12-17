@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.3.0 (2026-12-16)
+
+### Live reading
+
+- Keep your place when someone edits a paragraph above you. At the bottom, MDView automatically scrolls to show new writing. Scroll up to pause and return to the bottom to resume.
+- Scroll the last paragraph up to the middle of the window so you can read it comfortably.
+- See added and edited blocks highlighted for about three seconds. The outline highlights your current section and puts a temporary green dot beside recently edited sections.
+- Check the header for connection status and the time since the last change. MDView catches up after a disconnect or a switch back to the tab.
+
+### Images and diagrams
+
+Open an unlinked image or Mermaid diagram with a click or `Enter`. Zoom with the wheel or `+` and `-`, pan by dragging or using the arrow keys, press `0` to fit, and press `Esc` to return to the document.
+
+### Fixes
+
+- Opening a heading link no longer sends you back to that heading on every save.
+- Rapid saves finish on the latest revision, even when a diagram takes time to render.
+- Quick View keeps snapshots separate by filename, so going Back shows the right document.
+- Multiline display equations in the demo now render correctly.
+
 ## 1.2.11 (2026-12-16)
 
 Fix TOC and in-doc anchor clicks scrolling the page in Safari (header bar disappearing). Scroll only `#content`.
