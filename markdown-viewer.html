@@ -265,11 +265,16 @@
 
         #live-status.live { color: #2a7d3f; }
         #live-status.live .dot { background: #34c759; }
-        #live-status.static { color: #a0724e; }
-        #live-status.static .dot { background: #e89a3c; }
-
-        .dark-mode #live-status.live { color: #5dd879; }
-        .dark-mode #live-status.static { color: #e8a654; }
+        #live-status .dot { background: currentColor; }
+        #live-status { font-variant-numeric: tabular-nums; white-space: nowrap; }
+        #live-status.static, #live-status.connecting { color: var(--text-secondary); }
+        #live-status.reconnecting { color: #a66514; }
+        [data-theme="dark"] #live-status.live { color: #5dd879; }
+        [data-theme="dark"] #live-status.reconnecting { color: #ffc36c; }
+        @media (prefers-reduced-motion: no-preference) {
+            #live-status.updating .dot { animation: pulse 0.8s ease-in-out infinite alternate; }
+        }
+        @keyframes pulse { to { opacity: .4; transform: scale(1.4); } }
 
         #folder-warning, #theme-dropdown, #theme-prompt-modal {
             position: absolute;
@@ -404,11 +409,6 @@
 
         #theme-modal-overlay.show { display: block; }
 
-        #last-updated {
-            font-size: 0.8em;
-            color: var(--text-secondary);
-        }
-
         #controls {
             display: flex;
             gap: 6px;
@@ -483,14 +483,42 @@
             color: var(--link-color);
             text-decoration: none;
             font-size: 0.9em;
-            transition: padding-left 0.2s ease;
+            position: relative;
             display: block;
             padding: 4px 0;
         }
 
         #toc-list a:hover {
-            padding-left: 5px;
             text-decoration: underline;
+        }
+
+        #toc-list a[aria-current] {
+            font-weight: 600;
+            color: var(--text-heading);
+            background: color-mix(in srgb, var(--text-primary) 7%, transparent);
+            border-radius: 4px;
+            box-shadow: -5px 0 color-mix(in srgb, var(--text-primary) 7%, transparent);
+        }
+        #toc-list a.recent::after {
+            content: '';
+            position: absolute;
+            right: -11px;
+            top: 0.85em;
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: #35ae65;
+            animation: fade-dot 8s both;
+            animation-delay: inherit;
+        }
+        #markdown-content > .recent { animation: edit-glow 3s both; }
+        @keyframes fade-dot { 0%, 55% { opacity: 1; } to { opacity: 0; } }
+        @keyframes edit-glow {
+            0%, 15% { background-color: rgb(76 198 126 / 21%); box-shadow: -3px 0 #35ae65; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            #toc-list a.recent::after { animation: none; }
+            #markdown-content > .recent { animation: none; box-shadow: -3px 0 #35ae65; }
         }
 
         #toc-list .toc-h2 { padding-left: 0; }
@@ -507,6 +535,8 @@
         #markdown-content {
             max-width: 900px;
             margin: 0 auto;
+            /* Keep the last line near mid-screen at full scroll. Print sets its own padding. */
+            padding-bottom: 45vh;
         }
 
         /* Markdown Styling */
@@ -659,6 +689,50 @@
         }
 
 
+        [data-expand] { cursor: zoom-in; }
+        #inspect {
+            margin: auto;
+            width: 94vw;
+            height: 92vh;
+            max-width: none;
+            max-height: none;
+            border: none;
+            border-radius: 14px;
+            color: var(--text-primary);
+            background: var(--bg-primary);
+            overflow: hidden;
+        }
+        #inspect::backdrop { background: rgb(12 14 16 / 72%); backdrop-filter: blur(5px); }
+        #stage {
+            height: calc(100% - 60px);
+            display: grid;
+            place-items: center;
+            overflow: hidden;
+            touch-action: none;
+            cursor: grab;
+            user-select: none;
+        }
+        #stage:active { cursor: grabbing; }
+        #stage > * {
+            width: 88vw;
+            height: calc(86vh - 60px);
+            object-fit: contain;
+            pointer-events: none;
+        }
+        #inspect footer { display: flex; justify-content: center; gap: 6px; padding: 8px; }
+        #inspect button {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            color: inherit;
+            min-width: 40px;
+            height: 36px;
+            padding: 0 12px;
+            cursor: pointer;
+            font-size: 15px;
+        }
+        #inspect button:hover { border-color: var(--text-secondary); }
+
         .status-message {
             position: fixed;
             bottom: 20px;
@@ -684,32 +758,23 @@
             }
 
             #toc-sidebar {
+                flex-shrink: 0;
                 width: 100%;
                 max-height: 200px;
                 position: relative;
                 top: 0;
-                margin-bottom: 20px;
+                margin-bottom: 0;
             }
 
             #header {
                 padding: 10px 15px;
             }
 
-            #file-info {
-                flex-direction: column;
-                align-items: flex-start;
-                gap: 5px;
-            }
-
-            #controls {
-                flex-wrap: wrap;
-                width: 100%;
-            }
-
-            button {
-                flex: 1;
-                min-width: 120px;
-            }
+            #file-info { width: 100%; justify-content: space-between; }
+            #file-name { min-width: 0; overflow-wrap: anywhere; }
+            #live-status { flex-shrink: 0; }
+            #controls { width: 100%; }
+            #controls button { flex: 1; }
 
             .drop-message h1 {
                 font-size: 2em;
@@ -795,7 +860,7 @@
                 <button onclick="document.getElementById('file-input-home').click()">Quick View</button>
                 <p class="drop-hint">Quick View doesn't update in real-time.</p>
             </div>
-            <input type="file" id="file-input-home" accept=".md,.markdown" style="display: none;" onchange="handleHomeFileSelect(event)">
+            <input type="file" id="file-input-home" accept=".md,.markdown" style="display: none;">
         </div>
     </div>
 
@@ -804,7 +869,6 @@
             <div id="file-info">
                 <span id="file-name">No file loaded</span>
                 <span id="live-status"></span>
-                <span id="last-updated"></span>
             </div>
             <div id="controls">
                 <button onclick="toggleTOC()" title="Table of Contents" aria-label="Toggle Table of Contents"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg></button>
@@ -819,10 +883,10 @@
                 <button onclick="showFolderWarning()" title="Quick View" aria-label="Quick View"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/></svg></button>
                 <div id="folder-warning">Opening a file this way won't connect your AI. For live updates, tell your AI to open the file with '.md viewer'.<br><br><a href="#" onclick="dismissWarningAndOpen(event)" style="color: var(--text-heading); font-weight: 600;">Open anyway</a></div>
                 <button onclick="clearViewer()" title="Home" aria-label="Clear"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
-                <input type="file" id="file-input" accept=".md,.markdown" style="display: none;" onchange="handleFileSelect(event)">
+                <input type="file" id="file-input" accept=".md,.markdown" style="display: none;">
             </div>
         </div>
-        <div id="content">
+        <div id="content" tabindex="-1">
             <div id="toc-sidebar">
                 <h3>Table of Contents</h3>
                 <ul id="toc-list"></ul>
@@ -844,12 +908,17 @@
         </div>
     </div>
 
-    <script>
-        let currentFile = null;
-        let lastModified = null;
-        let refreshInterval = null;
-        let fileHandle = null;
+    <dialog id="inspect" aria-label="Expanded view">
+        <div id="stage"></div>
+        <footer>
+            <button aria-label="Zoom out" data-key="-">−</button>
+            <button aria-label="Reset zoom and position" data-key="0">Fit</button>
+            <button aria-label="Zoom in" data-key="+">+</button>
+            <button data-key="Escape" autofocus>Close</button>
+        </footer>
+    </dialog>
 
+    <script>
         // Configure marked.js with GFM and sanitization
         marked.setOptions({
             gfm: true,
@@ -979,116 +1048,160 @@
             });
         });
 
-        function handleHomeFileSelect(event) {
-            const file = event.target.files[0];
-            if (file && (file.name.endsWith('.md') || file.name.endsWith('.markdown'))) {
-                const reader = new FileReader();
-                reader.onload = (ev) => {
-                    sessionStorage.setItem('mdview-content', ev.target.result);
-                    sessionStorage.setItem('mdview-name', file.name);
-                    window.location.href = '/view?name=' + encodeURIComponent(file.name);
-                };
-                reader.readAsText(file);
+        for (const input of document.querySelectorAll('input[type=file]')) {
+            input.addEventListener('change', () => {
+                openQuickView(input.files[0]);
+                input.value = '';
+            });
+        }
+
+        async function openQuickView(file) {
+            if (!file) return;
+            if (!/\.(md|markdown)$/i.test(file.name)) {
+                return showStatus('Please choose a Markdown file.');
+            }
+            try {
+                sessionStorage.setItem('mdview-content:' + file.name, await file.text());
+                location.href = '/view?name=' + encodeURIComponent(file.name);
+            } catch {
+                showStatus('Could not open this file in Quick View.');
             }
         }
 
         function setupDragAndDrop() {
-            const dropZone = document.getElementById('drop-zone');
-            const body = document.body;
-
-            // Prevent default drag behaviors
-            ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
-                dropZone.addEventListener(eventName, preventDefaults, false);
-                body.addEventListener(eventName, preventDefaults, false);
+            const zone = document.getElementById('drop-zone');
+            document.addEventListener('dragover', e => {
+                e.preventDefault();
+                zone.classList.add('dragover');
             });
-
-            // Highlight drop zone when item is dragged over it
-            ['dragenter', 'dragover'].forEach(eventName => {
-                dropZone.addEventListener(eventName, () => {
-                    dropZone.classList.add('dragover');
-                }, false);
+            document.addEventListener('dragleave', () => zone.classList.remove('dragover'));
+            document.addEventListener('drop', e => {
+                e.preventDefault();
+                zone.classList.remove('dragover');
+                openQuickView(e.dataTransfer.files[0]);
             });
+        }
 
-            ['dragleave', 'drop'].forEach(eventName => {
-                dropZone.addEventListener(eventName, () => {
-                    dropZone.classList.remove('dragover');
-                }, false);
-            });
+        const reader = document.getElementById('content');
+        const article = document.getElementById('markdown-content');
+        const sidebar = document.getElementById('toc-sidebar');
+        let blocks = [];
+        let sections = [];
 
-            // Handle dropped files
-            dropZone.addEventListener('drop', handleDrop, false);
-
-            // Also allow dragging to the viewer when a file is already loaded
-            body.addEventListener('drop', (e) => {
-                if (currentFile) {
-                    preventDefaults(e);
-                    handleDrop(e);
+        // Match raw HTML before Mermaid IDs, math and syntax spans change it.
+        // Reserve matches with the same neighbours before falling back to text
+        // alone. An inserted "Pending" must not steal a later section's anchor.
+        function compareBlocks(keys) {
+            const next = keys.map(key => ({ key }));
+            const used = new Set();
+            for (const neighbour of [-1, 1, 0]) {
+                const byKey = new Map();
+                const signature = (list, i) => neighbour
+                    ? list[i].key + '\0' + (list[i + neighbour]?.key || '')
+                    : list[i].key;
+                for (let i = blocks.length - 1; i >= 0; i--) {
+                    if (used.has(blocks[i])) continue;
+                    const key = signature(blocks, i);
+                    if (!byKey.has(key)) byKey.set(key, []);
+                    byKey.get(key).push(blocks[i]);
                 }
-            }, false);
+                next.forEach((block, i) => {
+                    if (block.previous) return;
+                    block.previous = byKey.get(signature(next, i))?.pop();
+                    if (block.previous) used.add(block.previous);
+                });
+            }
+            return next;
         }
 
-        function preventDefaults(e) {
-            e.preventDefault();
-            e.stopPropagation();
+        function atEnd() {
+            return reader.scrollHeight > reader.clientHeight &&
+                reader.scrollHeight - reader.clientHeight - reader.scrollTop < 3;
         }
 
-        function handleDrop(e) {
-            const dt = e.dataTransfer;
-            const files = dt.files;
-
-            if (files.length > 0) {
-                const file = files[0];
-                if (file.name.endsWith('.md') || file.name.endsWith('.markdown')) {
-                    // If on homepage, read content and navigate to viewer
-                    if (window.location.pathname === '/' || window.location.pathname === '/index.html') {
-                        const reader = new FileReader();
-                        reader.onload = (ev) => {
-                            sessionStorage.setItem('mdview-content', ev.target.result);
-                            sessionStorage.setItem('mdview-name', file.name);
-                            window.location.href = '/view?name=' + encodeURIComponent(file.name);
-                        };
-                        reader.readAsText(file);
-                    } else {
-                        loadFile(file);
-                    }
-                } else {
-                    showStatus('Please drop a Markdown file (.md or .markdown)', 3000);
+        function installBlocks(container, keys, live) {
+            const next = compareBlocks(keys);
+            const follow = live && atEnd();
+            const scroll = reader.scrollTop;
+            const edge = reader.getBoundingClientRect().top;
+            let anchor, offset;
+            const matched = new Map();
+            for (const block of next) {
+                if (block.previous) matched.set(block.previous, block);
+            }
+            if (live && scroll > 0 && !follow) {
+                // Prefer the first surviving visible block, then its nearest neighbour.
+                for (const old of blocks) {
+                    if (!matched.has(old)) continue;
+                    anchor = matched.get(old);
+                    const rect = old.node.getBoundingClientRect();
+                    offset = rect.top - edge;
+                    if (rect.bottom > edge) break;
                 }
             }
-        }
 
-        async function loadFile(file, isAutoRefresh = false) {
-            currentFile = file;
-            lastModified = file.lastModified;
-
-            // Read and display the file
-            const reader = new FileReader();
-            reader.onload = async (e) => {
-                const content = e.target.result;
-                await displayMarkdown(content);
-
-                // Update UI (only on initial load)
-                if (!isAutoRefresh) {
-                    document.getElementById('drop-zone').classList.add('hidden');
-                    document.getElementById('viewer-container').style.display = 'flex';
-                    showStatus('File loaded successfully', 2000);
+            article.replaceChildren(...container.childNodes);
+            addHeadingIds();
+            if (!live) sidebar.classList.toggle('visible', !matchMedia('(max-width: 768px)').matches);
+            const now = Date.now();
+            let section;
+            next.forEach((block, i) => {
+                block.node = article.children[i];
+                if (block.node.matches('h1,h2,h3')) section = block;
+                block.section = section;
+                block.edited = block.previous?.edited || 0;
+                block.recent = block.previous?.recent || 0;
+                if (live && !block.previous) {
+                    block.edited = now;
+                    if (section) section.recent = now;
                 }
-
-                document.getElementById('file-name').textContent = file.name;
-                updateLastModified();
-
-                // Start auto-refresh
-                await startAutoRefresh();
-            };
-
-            reader.onerror = () => {
-                showStatus('Error reading file', 3000);
-            };
-
-            reader.readAsText(file);
+                markRecent(block.node, now - block.edited, 3000);
+                delete block.previous;
+            });
+            for (const old of blocks) {
+                if (!matched.has(old) && matched.has(old.section)) matched.get(old.section).recent = now;
+            }
+            blocks = next;
+            generateTOC();
+            setupInDocAnchors();
+            setupMedia();
+            if (follow) reader.scrollTop = reader.scrollHeight;
+            else if (anchor) reader.scrollTop += anchor.node.getBoundingClientRect().top - edge - offset;
+            else if (live) reader.scrollTop = scroll;
+            else if (location.hash) navigateToHash(location.hash);
+            updateSection();
         }
 
-        async function displayMarkdown(content) {
+        function markRecent(node, age, duration) {
+            if (age >= duration) return;
+            node.classList.add('recent');
+            node.style.animationDelay = '-' + age + 'ms';
+            setTimeout(() => node.classList.remove('recent'), duration - age);
+        }
+
+        function updateSection() {
+            if (!sections.length) return;
+            const line = reader.getBoundingClientRect().top + 24;
+            let low = 0, high = sections.length;
+            while (low + 1 < high) {
+                const mid = Math.floor((low + high) / 2);
+                if (sections[mid].heading.getBoundingClientRect().top <= line) low = mid;
+                else high = mid;
+            }
+            const active = atEnd() ? sections.at(-1) : sections[low];
+            if (active.link.hasAttribute('aria-current')) return;
+            sidebar.querySelector('[aria-current]')?.removeAttribute('aria-current');
+            active.link.setAttribute('aria-current', 'location');
+            const box = sidebar.getBoundingClientRect();
+            const item = active.link.getBoundingClientRect();
+            if (item.top < box.top || item.bottom > box.bottom) {
+                sidebar.scrollTop += item.top - box.top - box.height / 2;
+            }
+        }
+        reader.addEventListener('scroll', updateSection);
+        window.addEventListener('resize', updateSection);
+
+        async function displayMarkdown(content, live = false) {
             // Parse markdown to HTML
             const html = marked.parse(content);
 
@@ -1109,16 +1222,19 @@
                 }
             });
 
-            // Set the sanitized content
-            document.getElementById('markdown-content').innerHTML = tempDiv.innerHTML;
+            const keys = Array.from(tempDiv.children, node => node.outerHTML);
+            // Keep the current page readable until its replacement is ready.
+            if (!live && tempDiv.querySelector('code.language-mermaid, img')) {
+                article.replaceChildren(...tempDiv.cloneNode(true).childNodes);
+            }
 
             // Highlight code blocks
-            document.querySelectorAll('pre code').forEach((block) => {
+            tempDiv.querySelectorAll('pre code:not(.language-mermaid)').forEach((block) => {
                 hljs.highlightElement(block);
             });
 
             // Render Mermaid diagrams (lazy-load library; unique IDs survive reload)
-            const mermaidBlocks = document.querySelectorAll('code.language-mermaid');
+            const mermaidBlocks = tempDiv.querySelectorAll('code.language-mermaid');
             if (mermaidBlocks.length > 0) {
                 try {
                     await ensureMermaid();
@@ -1149,12 +1265,19 @@
             }
 
             // Render math with KaTeX only when delimiters are present
-            const contentText = document.getElementById('markdown-content').textContent;
+            const contentText = tempDiv.textContent;
             const hasMath = /\$\$/.test(contentText) || /\\\[/.test(contentText) || /\\\(/.test(contentText) || /\$[^$\n]+\$/.test(contentText);
             if (hasMath) {
                 try {
                     await ensureKatex();
-                    renderMathInElement(document.getElementById('markdown-content'), {
+                    // Marked inserts <br> inside multiline display math. KaTeX needs one text node.
+                    for (const p of tempDiv.querySelectorAll('p')) {
+                        if (/^\$\$[\s\S]*\$\$$/.test(p.textContent.trim()) && !p.querySelector(':not(br)')) {
+                            p.querySelectorAll('br').forEach(br => br.replaceWith('\n'));
+                            p.normalize();
+                        }
+                    }
+                    renderMathInElement(tempDiv, {
                         delimiters: [
                             {left: '$$', right: '$$', display: true},
                             {left: '\\[', right: '\\]', display: true},
@@ -1169,16 +1292,94 @@
                 }
             }
 
-            // Heading IDs first so TOC and in-doc anchors share stable targets
-            addHeadingIds();
-            generateTOC();
-            document.getElementById('toc-sidebar').classList.add('visible');
-            setupInDocAnchors();
-            if (location.hash) navigateToHash(location.hash);
+            if (tempDiv.querySelector('img')) {
+                const images = Array.from(tempDiv.querySelectorAll('img'), img => img.decode());
+                await Promise.race([Promise.allSettled(images), new Promise(done => setTimeout(done, 400))]);
+            }
+            installBlocks(tempDiv, keys, live);
         }
 
+        const inspect = document.getElementById('inspect');
+        const stage = document.getElementById('stage');
+        let scale, x, y, drag, origin;
+
+        function setupMedia() {
+            article.querySelectorAll('img, .mermaid svg').forEach(node => {
+                if (node.closest('a,button') || node.querySelector('a,button')) return;
+                node.dataset.expand = '';
+                node.tabIndex = 0;
+                node.setAttribute('role', 'button');
+                node.setAttribute('aria-label', 'Expand ' + (node.alt || (node.matches('img') ? 'image' : 'diagram')));
+                node.onclick = () => {
+                    origin = node;
+                    const copy = node.cloneNode(true);
+                    copy.removeAttribute('tabindex');
+                    copy.removeAttribute('role');
+                    copy.removeAttribute('data-expand');
+                    copy.style.maxWidth = 'none';
+                    stage.replaceChildren(copy);
+                    inspect.showModal();
+                    moveMedia('0');
+                };
+                node.onkeydown = e => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        node.onclick();
+                    }
+                };
+            });
+        }
+
+        function moveMedia(key) {
+            if (key === 'Escape') return inspect.close();
+            if (key === '0') { scale = 1; x = y = 0; }
+            if (key === '+' || key === '=') scale = Math.min(8, scale * 1.25);
+            if (key === '-') scale = Math.max(1, scale / 1.25);
+            if (key === 'ArrowLeft') x += 48;
+            if (key === 'ArrowRight') x -= 48;
+            if (key === 'ArrowUp') y += 48;
+            if (key === 'ArrowDown') y -= 48;
+            const bound = (v, size) => Math.sign(v) * Math.min(Math.abs(v), size * (scale - 1) / 2);
+            x = bound(x, stage.clientWidth);
+            y = bound(y, stage.clientHeight);
+            stage.firstElementChild.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + scale + ')';
+        }
+
+        inspect.onclick = e => {
+            if (e.target === inspect) inspect.close();
+            else if (e.target.dataset.key) moveMedia(e.target.dataset.key);
+        };
+        inspect.onkeydown = e => {
+            if (e.ctrlKey || e.metaKey || !/^(Arrow(Up|Down|Left|Right)|[+=0-])$/.test(e.key)) return;
+            e.preventDefault();
+            moveMedia(e.key);
+        };
+        inspect.onclose = () => {
+            stage.replaceChildren();
+            drag = null;
+            if (origin?.isConnected) origin.focus({preventScroll: true});
+            else reader.focus({preventScroll: true});
+            origin = null;
+        };
+        stage.onwheel = e => {
+            e.preventDefault();
+            moveMedia(e.deltaY < 0 ? '+' : '-');
+        };
+        stage.onpointerdown = e => {
+            stage.setPointerCapture(e.pointerId);
+            drag = { x: e.clientX - x, y: e.clientY - y };
+        };
+        stage.onpointermove = e => {
+            if (!drag || !stage.hasPointerCapture(e.pointerId)) return;
+            x = e.clientX - drag.x;
+            y = e.clientY - drag.y;
+            moveMedia();
+        };
+        stage.onlostpointercapture = () => drag = null;
+
         function addHeadingIds() {
-            const headings = document.querySelectorAll('#markdown-content h1, #markdown-content h2, #markdown-content h3');
+            const headings = article.querySelectorAll('h1,h2,h3');
+            const used = new Set();
             headings.forEach((heading, index) => {
                 if (!heading.id) {
                     const text = heading.textContent.trim();
@@ -1187,8 +1388,11 @@
                         .replace(/\s+/g, '-')
                         .replace(/--+/g, '-')
                         .trim();
-                    heading.id = id || `heading-${index}`;
+                    heading.id = id || 'heading-' + index;
                 }
+                const base = heading.id;
+                for (let n = 1; used.has(heading.id); n++) heading.id = base + '-' + n;
+                used.add(heading.id);
             });
         }
 
@@ -1203,7 +1407,7 @@
                 - scroller.getBoundingClientRect().top
                 + scroller.scrollTop
                 - offset;
-            scroller.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+            scroller.scrollTo({ top: Math.max(0, top), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
         }
 
         function navigateToHash(hash) {
@@ -1218,8 +1422,10 @@
         function generateTOC() {
             const tocList = document.getElementById('toc-list');
             tocList.innerHTML = '';
+            sections = [];
+            const recent = new Map(blocks.map(b => [b.node, b.recent]));
 
-            const headings = document.querySelectorAll('#markdown-content h1, #markdown-content h2, #markdown-content h3');
+            const headings = article.querySelectorAll('h1,h2,h3');
 
             if (headings.length === 0) {
                 tocList.innerHTML = '<li style="color: var(--text-secondary); font-style: italic;">No headings found</li>';
@@ -1239,93 +1445,11 @@
                     history.pushState(null, null, `#${heading.id}`);
                 });
 
+                sections.push({ heading, link: a });
+                markRecent(a, Date.now() - (recent.get(heading) || 0), 8000);
                 li.appendChild(a);
                 tocList.appendChild(li);
             });
-        }
-
-        async function startAutoRefresh() {
-            // Clear any existing interval
-            if (refreshInterval) {
-                clearInterval(refreshInterval);
-            }
-
-            // Try to use File System Access API if available
-            if ('showOpenFilePicker' in window && fileHandle) {
-                refreshInterval = setInterval(async () => {
-                    await checkForChanges();
-                }, 2000);
-            }
-        }
-
-        async function checkForChanges() {
-            if (!fileHandle) return;
-
-            try {
-                const file = await fileHandle.getFile();
-                if (file.lastModified > lastModified) {
-                    // File has been modified, reload it
-                    await loadFile(file, true);
-                    showStatus('Content auto-refreshed', 2000);
-                }
-            } catch (err) {
-                console.log('Auto-refresh not available:', err);
-            }
-        }
-
-        async function refreshContent() {
-            // First priority: If we have a fileHandle, use it to refresh silently
-            if (fileHandle) {
-                try {
-                    const file = await fileHandle.getFile();
-                    await loadFile(file);
-                    showStatus('Content refreshed', 2000);
-                    return;
-                } catch (err) {
-                    console.log('Error refreshing from file handle:', err);
-                    // Handle lost, clear it and fall through to file picker
-                    fileHandle = null;
-                }
-            }
-
-            // Second priority: Use File System Access API with file picker
-            if ('showOpenFilePicker' in window) {
-                try {
-                    const [handle] = await window.showOpenFilePicker({
-                        types: [{
-                            description: 'Markdown Files',
-                            accept: { 'text/markdown': ['.md', '.markdown'] }
-                        }],
-                        multiple: false
-                    });
-                    fileHandle = handle;
-                    const file = await handle.getFile();
-                    await loadFile(file);
-                    showStatus('Content refreshed', 2000);
-                    return;
-                } catch (err) {
-                    if (err.name !== 'AbortError') {
-                        console.log('File System Access API error:', err);
-                    }
-                }
-            }
-
-            // Fallback to traditional file input
-            if (currentFile) {
-                document.getElementById('file-input').click();
-            } else {
-                showStatus('No file loaded', 2000);
-            }
-        }
-
-        async function handleFileSelect(event) {
-            const file = event.target.files[0];
-            if (file && (file.name.endsWith('.md') || file.name.endsWith('.markdown'))) {
-                await loadFile(file);
-                showStatus('Content refreshed', 2000);
-                // Reset the input so the same file can be selected again
-                event.target.value = '';
-            }
         }
 
         function clearViewer() {
@@ -1359,21 +1483,28 @@
             loadNewFile();
         }
 
-        function setLiveStatus(mode, agentName) {
+        let updatedAt = 0;
+        let statusTimer;
+        function setLiveStatus(mode) {
+            clearTimeout(statusTimer);
             const el = document.getElementById('live-status');
-            if (mode === 'live') {
-                el.className = 'live';
-                el.innerHTML = '<span class="dot"></span>' + (agentName || 'AI') + ' is editing';
-            } else {
-                el.className = 'static';
-                el.innerHTML = '<span class="dot"></span>No AI is editing this file';
+            const labels = {
+                static: 'Quick View', connecting: 'Connecting…', reconnecting: 'Reconnecting…',
+                updating: 'Updating…', live: 'Live'
+            };
+            if (mode === 'updated') {
+                updatedAt = Date.now();
+                mode = 'live';
             }
-        }
-
-        function updateLastModified() {
-            const date = new Date(lastModified);
-            const formatted = date.toLocaleString();
-            document.getElementById('last-updated').textContent = `Last modified: ${formatted}`;
+            const age = Math.floor((Date.now() - updatedAt) / 1000);
+            if (mode === 'live' && age < 60) {
+                labels.live = age === 0 ? 'Updated just now' : 'Updated ' + age + (age === 1 ? ' second ago' : ' seconds ago');
+                statusTimer = setTimeout(() => setLiveStatus('live'), 1000);
+            }
+            el.className = mode === 'updating' ? 'live updating' : mode;
+            const dot = document.createElement('span');
+            dot.className = 'dot';
+            el.replaceChildren(dot, labels[mode]);
         }
 
         function showStatus(message, duration = 2000) {
@@ -1459,13 +1590,6 @@
             }
             syncMermaidTheme();
 
-            // Re-render current content if loaded
-            if (currentFile) {
-                const content = document.getElementById('markdown-content').textContent;
-                if (content) {
-                    showStatus(`${newTheme === 'dark' ? 'Dark' : 'Light'} mode enabled`, 1500);
-                }
-            }
         }
 
         function loadThemePreference() {
@@ -1492,25 +1616,26 @@
             tocSidebar.classList.toggle('visible');
 
             const isVisible = tocSidebar.classList.contains('visible');
+            if (isVisible && matchMedia('(max-width: 768px)').matches) reader.scrollTop = 0;
             showStatus(`TOC ${isVisible ? 'shown' : 'hidden'}`, 1000);
         }
 
         // Export Function
         function exportHTML() {
-            if (!currentFile) {
+            if (!document.getElementById('markdown-content').hasChildNodes()) {
                 showStatus('No file loaded to export', 2000);
                 return;
             }
 
             const markdownContent = document.getElementById('markdown-content').innerHTML;
-            const fileName = currentFile.name.replace(/\.(md|markdown)$/, '.html');
+            const fileName = document.getElementById('file-name').textContent.split('/').pop().replace(/\.(md|markdown)$/, '.html');
 
             const htmlTemplate = `<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>${currentFile.name}</title>
+    <title>Markdown</title>
     <link rel="stylesheet" href="/vendor/github.min.css">
     <link rel="stylesheet" href="/vendor/katex.min.css">
     <style>
@@ -1550,31 +1675,13 @@
 
         // Print Function
         function printDocument() {
-            if (!currentFile) {
+            if (!document.getElementById('markdown-content').hasChildNodes()) {
                 showStatus('No file loaded to print', 2000);
                 return;
             }
             window.print();
         }
 
-        // Allow file re-dropping to refresh
-        document.addEventListener('dragover', (e) => {
-            if (currentFile) {
-                e.preventDefault();
-            }
-        });
-
-        document.addEventListener('drop', async (e) => {
-            if (currentFile && e.dataTransfer.files.length > 0) {
-                e.preventDefault();
-                const file = e.dataTransfer.files[0];
-                if (file.name === currentFile.name) {
-                    // Same file dropped again - refresh it
-                    await loadFile(file);
-                    showStatus('Content refreshed', 2000);
-                }
-            }
-        });
     </script>
 </body>
 </html>

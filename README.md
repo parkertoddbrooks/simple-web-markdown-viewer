@@ -68,7 +68,10 @@ If your tool reads a project-level instruction file... it works. The snippet is 
 
 ## Features
 
-- **Live reload:** SSE-powered, works in all browsers including Safari
+- **Live reading.** Saves briefly highlight changed blocks. The reader keeps your place, or follows new text when you are already at the bottom.
+- **Activity.** Live indicates a connected file. The header shows updates and reconnections. Quick View is a static snapshot.
+- **Outline.** The current heading is highlighted. Green dots show recent edits in other sections.
+- **Media.** Click an unlinked image or Mermaid diagram, or focus it and press Enter. Use the wheel or + and - to zoom, drag or use arrow keys to pan, 0 to fit and Escape to close.
 - **Multi-file:** each tab watches its own file independently
 - **GitHub Flavored Markdown:** tables, task lists, strikethrough
 - **Syntax highlighting:** 180+ languages via highlight.js

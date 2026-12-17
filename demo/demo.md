@@ -1,20 +1,14 @@
 # Markdown Viewer Demo
 
-Welcome to the **enhanced** Markdown Viewer! This demo showcases all the new features.
+Keep this page open while you edit the Markdown file. Try adding a sentence here and saving it.
 
 ## Features Overview
 
-This viewer now supports:
-
-- ✅ Syntax highlighting for code blocks
-- ✅ Dark mode toggle
-- ✅ Table of Contents generation
-- ✅ GitHub Flavored Markdown
-- ✅ Mermaid diagrams
-- ✅ Math equations (KaTeX)
-- ✅ Export to HTML
-- ✅ Print support
-- ✅ File System Access API auto-refresh
+- **Live edits** briefly highlight the paragraphs that changed.
+- **Reading position** stays with your text. Scroll to the end to follow new writing.
+- **The outline** tracks your section and marks recent edits with a green dot.
+- **The header** shows when the file is live, updating or reconnecting.
+- **Images and diagrams** open for a closer look. Zoom with + or −, drag to pan and press Escape to return.
 
 ## Code Highlighting
 
@@ -152,7 +146,7 @@ $$
 
 ## Links
 
-Check out the [GitHub repository](https://github.com/parkertoddbrooks/simple-web-markdown-viewer) for more information.
+Check out the [GitHub repository](https://github.com/wipcomputer/wip-markdown-viewer) for more information.
 
 ## Horizontal Rule
 
@@ -160,6 +154,4 @@ Check out the [GitHub repository](https://github.com/parkertoddbrooks/simple-web
 
 ## Conclusion
 
-This enhanced Markdown viewer provides a rich set of features for viewing and working with Markdown files. Try out all the features using the buttons in the header!
-
-**Happy Markdown viewing! 🎉**
+Try adding a line below this one. If you are at the bottom of the page, the new line will stay in view.
