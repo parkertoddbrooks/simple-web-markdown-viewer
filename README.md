@@ -17,17 +17,6 @@ You can scroll the last paragraph up to the middle of the window. Each tab follo
 
 **Quick View** opens a snapshot when you choose or drop a file. To see future saves, open the file by its path instead.
 
-## Inspect an image or diagram
-
-Click an unlinked image or Mermaid diagram, or focus it and press `Enter`.
-
-| Action | Controls |
-| --- | --- |
-| Zoom | Scroll wheel, `+` or `-` |
-| Pan | Drag or use the arrow keys |
-| Fit to the window | `0` |
-| Return to your place | `Esc` or **Close** |
-
 ## Install
 
 Run MDView from a Git clone with Node.js. The old npm package is no longer maintained.
@@ -91,6 +80,17 @@ If your tool reads a project-level instruction file... it works. The snippet is 
 - **Mermaid diagrams:** flowcharts, sequence diagrams, and more
 - **Math equations:** KaTeX rendering for LaTeX
 - **Local rendering:** MDView bundles its rendering libraries and fonts. Images linked from other sites still load from those sites.
+
+### Inspect an image or diagram
+
+Click an unlinked image or Mermaid diagram, or focus it and press `Enter`.
+
+| Action | Controls |
+| --- | --- |
+| Zoom | Scroll wheel, `+` or `-` |
+| Pan | Drag or use the arrow keys |
+| Fit to the window | `0` |
+| Return to your place | `Esc` or **Close** |
 
 ## For AI Agents
 
