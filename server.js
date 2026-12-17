@@ -139,80 +139,166 @@ function removeClient(filePath, res) {
 
 // ── Viewer HTML with SSE injection ──────────────────────────────────
 
+// JSON.stringify alone is not safe inside <script>: a literal "</script>" in
+// markdown (or a file name) closes the HTML script element. Escape < so the
+// parser stays in JS.
+function jsonForScript(value) {
+  return JSON.stringify(value).replace(/</g, "\\u003c");
+}
+
 function getViewerHtml(filePath) {
   const viewerPath = join(__dirname, "markdown-viewer.html");
   let html = readFileSync(viewerPath, "utf-8");
 
+  let fileContent = "";
+  let bootError = null;
+  try {
+    fileContent = readFileSync(filePath, "utf-8");
+  } catch (err) {
+    bootError = err.message || String(err);
+  }
+
   const script = `
     <script>
-    // Server mode: auto-load, refresh from server, SSE live reload
+    // Server mode: first paint from embedded content, then SSE live reload
     (function() {
-      const filePath = ${JSON.stringify(filePath)};
-      const fileName = ${JSON.stringify(basename(filePath))};
-      const encodedPath = encodeURIComponent(filePath);
+      const boot = {
+        path: ${jsonForScript(filePath)},
+        name: ${jsonForScript(basename(filePath))},
+        content: ${jsonForScript(fileContent)},
+        error: ${jsonForScript(bootError)}
+      };
+      const encodedPath = encodeURIComponent(boot.path);
       let showingFullPath = false;
+      let usedBootContent = false;
 
-      async function serverLoad() {
-        const res = await fetch('/api/file?path=' + encodedPath);
-        if (!res.ok) throw new Error(res.statusText);
-        const text = await res.text();
-        const content = document.getElementById('markdown-content');
-        const scrollTop = content ? content.parentElement.scrollTop : 0;
+      function showViewerChrome() {
         document.getElementById('drop-zone').classList.add('hidden');
         document.getElementById('viewer-container').style.display = 'flex';
         const nameEl = document.getElementById('file-name');
-        nameEl.textContent = fileName;
-        nameEl.title = filePath;
+        nameEl.textContent = boot.name;
+        nameEl.title = boot.path;
         nameEl.style.cursor = 'pointer';
         nameEl.onclick = function() {
           showingFullPath = !showingFullPath;
-          nameEl.textContent = showingFullPath ? filePath : fileName;
+          nameEl.textContent = showingFullPath ? boot.path : boot.name;
         };
+      }
+
+      function showLoadError(message) {
+        const zone = document.getElementById('drop-zone');
+        zone.classList.remove('hidden');
+        document.getElementById('viewer-container').style.display = 'none';
+        const msg = zone.querySelector('.drop-message');
+        if (!msg) return;
+        msg.innerHTML =
+          '<div class="brand">WIP Computer</div>' +
+          '<h1>Could not load file</h1>' +
+          '<p class="tagline"></p>' +
+          '<div class="drop-border">' +
+          '<button type="button" id="mdview-retry">Retry</button>' +
+          '<p class="drop-hint"></p>' +
+          '</div>';
+        msg.querySelector('.tagline').textContent = message || 'Unknown error';
+        msg.querySelector('.drop-hint').textContent = boot.path;
+        const retry = msg.querySelector('#mdview-retry');
+        if (retry) retry.onclick = function() {
+          serverLoad({ forceNetwork: true }).then(function() {
+            sseReady = true;
+            afterSuccessfulLoad();
+          }).catch(function(err) { showLoadError(err.message || String(err)); });
+        };
+      }
+
+      async function serverLoad(opts) {
+        const forceNetwork = opts && opts.forceNetwork;
+        let text;
+        if (!forceNetwork && !usedBootContent && boot.content != null && boot.error == null) {
+          text = boot.content;
+          usedBootContent = true;
+        } else {
+          const res = await fetch('/api/file?path=' + encodedPath, { cache: 'no-store' });
+          if (!res.ok) throw new Error(res.statusText || ('HTTP ' + res.status));
+          text = await res.text();
+        }
+        const content = document.getElementById('markdown-content');
+        const scrollTop = content ? content.parentElement.scrollTop : 0;
+        showViewerChrome();
         await displayMarkdown(text);
         lastModified = Date.now();
         updateLastModified();
         if (content) content.parentElement.scrollTop = scrollTop;
       }
 
+      function afterSuccessfulLoad() {
+        setLiveStatus('live');
+        connectSSE();
+      }
+
+      // SSE: connect only after first content render.
+      // Chrome allows max 6 HTTP/1.1 connections per origin.
+      // Hidden tabs release SSE so visible tabs can load assets and events.
+      let evtSource = null;
+      let intentionalClose = false;
+      let sseReady = false;
+
+      function connectSSE() {
+        if (!sseReady || document.hidden) return;
+        if (evtSource) { evtSource.close(); evtSource = null; }
+        intentionalClose = false;
+        evtSource = new EventSource('/api/events?path=' + encodedPath);
+        evtSource.onmessage = async function(event) {
+          if (event.data === 'reload') {
+            try {
+              await serverLoad({ forceNetwork: true });
+              showStatus('Auto-refreshed', 1500);
+            } catch (err) {
+              console.error('Reload failed:', err);
+              showStatus('Auto-refresh failed', 2000);
+            }
+          }
+        };
+        evtSource.onerror = function() {
+          if (evtSource) { evtSource.close(); evtSource = null; }
+          if (!intentionalClose && !document.hidden) {
+            setTimeout(connectSSE, 2000);
+          }
+        };
+      }
+
       window.addEventListener('DOMContentLoaded', async function() {
-        await new Promise(r => setTimeout(r, 50));
-        try { await serverLoad(); setLiveStatus('live'); } catch (err) { console.error('Load failed:', err); }
+        if (boot.error) {
+          showLoadError(boot.error);
+          return;
+        }
+        try {
+          await serverLoad({ forceNetwork: false });
+          sseReady = true;
+          afterSuccessfulLoad();
+        } catch (err) {
+          console.error('Load failed:', err);
+          showLoadError(err.message || String(err));
+        }
       });
 
       window.refreshContent = async function() {
         try {
-          await serverLoad();
+          await serverLoad({ forceNetwork: true });
           showStatus('Refreshed', 1500);
+          sseReady = true;
+          connectSSE();
         } catch (err) {
           showStatus('Error refreshing', 2000);
+          showLoadError(err.message || String(err));
         }
       };
 
-      let evtSource = null;
-      function connectSSE() {
-        if (evtSource) { evtSource.close(); evtSource = null; }
-        evtSource = new EventSource('/api/events?path=' + encodedPath);
-        evtSource.onmessage = async function(event) {
-          if (event.data === 'reload') {
-            try { await serverLoad(); showStatus('Auto-refreshed', 1500); }
-            catch (err) { console.error('Reload failed:', err); }
-          }
-        };
-        evtSource.onerror = function() {
-          evtSource.close();
-          evtSource = null;
-          setTimeout(connectSSE, 2000);
-        };
-      }
-      connectSSE();
-
-      // Free SSE connection when tab is hidden (Chrome 6-connection limit).
-      // Reconnect when tab becomes visible again.
       document.addEventListener('visibilitychange', function() {
         if (document.hidden) {
+          intentionalClose = true;
           if (evtSource) { evtSource.close(); evtSource = null; }
-        } else {
-          serverLoad().catch(function(){});
+        } else if (sseReady) {
+          serverLoad({ forceNetwork: true }).catch(function(){});
           connectSSE();
         }
       });
@@ -234,7 +320,7 @@ function getSessionViewerHtml(fileName) {
     <script>
     // Session mode: restore from sessionStorage, no live reload
     (function() {
-      const fileName = ${JSON.stringify(fileName)};
+      const fileName = ${jsonForScript(fileName)};
 
       window.addEventListener('DOMContentLoaded', async function() {
         await new Promise(r => setTimeout(r, 50));
@@ -341,15 +427,9 @@ const server = createServer((req, res) => {
     });
     res.write(`data: connected\n\n`);
     addClient(filePath, res);
+    // Visibility-based release on the client frees connections for other tabs.
+    // Keepalives (30s) plus the proxy idle timeout handle stale sockets.
     req.on("close", () => { removeClient(filePath, res); });
-
-    // Auto-close SSE after 5 minutes to prevent connection pile-up.
-    // Client reconnects automatically via EventSource.onerror.
-    const maxAge = setTimeout(() => {
-      try { res.end(); } catch {}
-      removeClient(filePath, res);
-    }, 5 * 60 * 1000);
-    req.on("close", () => clearTimeout(maxAge));
     return;
   }
 
@@ -358,7 +438,11 @@ const server = createServer((req, res) => {
     const vendorPath = join(__dirname, url.pathname);
     if (existsSync(vendorPath) && statSync(vendorPath).isFile()) {
       const ext = extname(vendorPath).toLowerCase();
-      res.writeHead(200, { "Content-Type": mimeTypes[ext] || "application/octet-stream" });
+      res.writeHead(200, {
+        "Content-Type": mimeTypes[ext] || "application/octet-stream",
+        // Heavy libs (especially Mermaid) should not re-download every tab open.
+        "Cache-Control": "public, max-age=31536000, immutable",
+      });
       res.end(readFileSync(vendorPath));
       return;
     }
