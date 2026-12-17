@@ -1,25 +1,21 @@
 ###### WIP Computer
 # Live .md Viewer
 
-Keep a Markdown file open in your browser while you edit it with an AI assistant. MDView runs locally and updates the page each time the file is saved.
+Read Markdown in your browser as you work with an AI assistant. MDView runs locally and shows each save without a page refresh.
 
-[Release notes for v1.3.0](CHANGELOG.md) · [Sample Markdown file](demo/demo.md)
+[Sample Markdown](demo/demo.md) · [Release notes](CHANGELOG.md)
 
-## How It Works
+## Get started
 
-Open a file with the [viewer URL](#open-a-file). **Live** means MDView is connected and watching the file. The header shows when the file changes or the connection drops.
+**With an AI assistant**, paste this into your coding tool.
 
-- **Read at your own pace.** If someone adds a paragraph above the one you’re reading, your paragraph stays in place.
-- **Watch new writing appear.** Scroll all the way down. When someone adds text at the end and saves, the page moves to show it. Scroll up to pause this behavior. Return to the bottom to resume.
-- **Find an edit.** Changed passages briefly turn green. The table of contents highlights your current section and marks recently edited sections with green dots. Click a heading to jump there.
+```text
+Use https://github.com/wipcomputer/wip-markdown-viewer to open my Markdown
+file in a live browser tab. Start the local server with node server.js
+and set up live viewing for this project.
+```
 
-You can scroll the last paragraph up to the middle of the window. Each tab follows its own file.
-
-**Quick View** opens a snapshot when you choose or drop a file. To see future saves, open the file by its path instead.
-
-## Install
-
-Run MDView from a Git clone with Node.js. The old npm package is no longer maintained.
+**On your own**, run these commands with Git and Node.js installed. You can skip `npm install`.
 
 ```bash
 git clone https://github.com/wipcomputer/wip-markdown-viewer.git
@@ -27,34 +23,35 @@ cd wip-markdown-viewer
 node server.js
 ```
 
-No `npm install`. There are no package dependencies. Server starts at `http://127.0.0.1:3000`.
-
-### Options
-
-```bash
-node server.js                     # Start server on port 3000
-node server.js --port 8080         # Use custom port
-node server.js --root /path/to/dir # Restrict file access to this directory
-```
-
-Optional: from the clone, `npm start` runs the same command. You can also `npm link` locally if you want a `mdview` command on your PATH. That is optional and local only.
-
 ### Open a file
 
-```
+Replace the example path with the full path to your file and open the URL in your browser.
+
+```text
 http://127.0.0.1:3000/view?path=/absolute/path/to/your/file.md
 ```
 
-### For AI Agents
+When the header says **Live**, edit a sentence and save. The changed text briefly turns green.
 
-Open your AI coding tool and say:
+For a one-time preview, drop a file on the homepage at `http://127.0.0.1:3000/` or choose **Quick View**. This opens a snapshot that won’t update on save.
 
+## Features
+
+- **Keep your place.** The paragraph you’re reading stays in view when someone adds text above it.
+- **Follow new writing.** Scroll to the bottom and the page moves as new paragraphs appear. Scroll up to pause. Return to the bottom to resume.
+- **Find recent edits.** The outline highlights your current section. Green dots mark sections that just changed.
+- **Watch several files.** Open each file in its own tab. The header shows connection status and recent updates.
+- **Read formatted Markdown.** View tables, task lists, highlighted code, Mermaid diagrams and KaTeX equations in light or dark mode.
+- **Zoom images and diagrams.** Click an unlinked image or Mermaid diagram to expand it. Zoom with the wheel or `+` and `-`, drag to pan, and press `Esc` to return.
+
+## Options
+
+```bash
+node server.js --port 8080         # Choose a different port
+node server.js --root /path/to/dir # Limit file access to one directory
 ```
-Clone or use https://github.com/wipcomputer/wip-markdown-viewer,
-start it with node server.js, and add live viewer support to this project.
-```
 
-Your AI will start the server from the repo path and add the right instructions so it opens the viewer whenever you edit markdown together.
+You can also run `npm start` from the clone or use `npm link` for a local `mdview` command. The old npm package is no longer maintained.
 
 ## Supported Tools
 
@@ -68,29 +65,6 @@ This works with any AI agent that can run shell commands and edit files.
 | Windsurf | `.windsurfrules` | Add the snippet below to `.windsurfrules` |
 | OpenClaw | `SKILL.md` | Install the `markdown-viewer` skill from this repo |
 | Any other agent | Whatever config it reads | Add the snippet below |
-
-If your tool reads a project-level instruction file... it works. The snippet is the same for all of them.
-
-## Features
-
-- **GitHub Flavored Markdown:** tables, task lists, strikethrough
-- **Syntax highlighting:** 180+ languages via highlight.js
-- **Dark mode:** light and dark themes
-- **Table of contents:** auto-generated from headings
-- **Mermaid diagrams:** flowcharts, sequence diagrams, and more
-- **Math equations:** KaTeX rendering for LaTeX
-- **Local rendering:** MDView bundles its rendering libraries and fonts. Images linked from other sites still load from those sites.
-
-### Inspect an image or diagram
-
-Click an unlinked image or Mermaid diagram, or focus it and press `Enter`.
-
-| Action | Controls |
-| --- | --- |
-| Zoom | Scroll wheel, `+` or `-` |
-| Pan | Drag or use the arrow keys |
-| Fit to the window | `0` |
-| Return to your place | `Esc` or **Close** |
 
 ## For AI Agents
 
