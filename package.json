@@ -1,6 +1,7 @@
 {
-  "name": "@wipcomputer/markdown-viewer",
-  "version": "1.2.8",
+  "name": "wip-markdown-viewer",
+  "version": "1.2.9",
+  "private": true,
   "description": "Live markdown viewer for AI pair-editing. Updates render instantly in any browser.",
   "type": "module",
   "main": "server.js",

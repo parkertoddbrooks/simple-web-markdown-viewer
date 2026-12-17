@@ -7,18 +7,7 @@ metadata:
     "openclaw":
       {
         "emoji": "📝",
-        "requires": { "bins": ["node", "curl"] },
-        "install":
-          [
-            {
-              "id": "npm",
-              "kind": "npm",
-              "package": "@wipcomputer/markdown-viewer",
-              "global": true,
-              "bins": ["mdview"],
-              "label": "Install markdown-viewer (npm)",
-            },
-          ],
+        "requires": { "bins": ["node", "curl", "git"] },
       },
   }
 ---
@@ -28,22 +17,24 @@ metadata:
 Live markdown viewer for AI pair-editing. When you collaborate, the updates render instantly. Works with any AI agent and web browser.
 
 GitHub: [wipcomputer/wip-markdown-viewer](https://github.com/wipcomputer/wip-markdown-viewer)
-npm: [@wipcomputer/markdown-viewer](https://www.npmjs.com/package/@wipcomputer/markdown-viewer)
+
+**Repo only.** No npm package. Clone and run with Node.
 
 ## Install
 
 ```bash
-npm install -g @wipcomputer/markdown-viewer
+git clone https://github.com/wipcomputer/wip-markdown-viewer.git
+cd wip-markdown-viewer
 ```
 
-This installs the `mdview` command globally. Zero runtime dependencies. Pure Node.js.
+Zero runtime dependencies. Pure Node.js. Remember the absolute path to this clone; agents start the server from `server.js` there.
 
 ## Quick start
 
 Start the server (binds to 127.0.0.1 only, never exposed to the network):
 
 ```bash
-curl -s http://127.0.0.1:3000/ > /dev/null 2>&1 || mdview &
+curl -s http://127.0.0.1:3000/ > /dev/null 2>&1 || node {absolute path to wip-markdown-viewer}/server.js &
 ```
 
 Open a file in your default browser:
@@ -61,9 +52,9 @@ start "http://127.0.0.1:3000/view?path=/absolute/path/to/file.md"
 
 ## How it works
 
-1. Tell your AI coding tool to install `@wipcomputer/markdown-viewer` globally
+1. Clone this repo (or reuse an existing checkout)
 2. Tell your AI to open a .md file in md view
-3. AI opens the file in your default browser
+3. AI starts `node server.js` if needed and opens the browser
 4. Every save re-renders the page instantly. No refresh needed.
 
 Open multiple tabs to work on multiple documents at once.
@@ -98,8 +89,8 @@ osascript -e 'tell application "Safari" to open location "http://127.0.0.1:3000/
 
 ## Notes
 
-- Server runs at `http://127.0.0.1:3000` by default. Use `mdview --port 8080` to change.
+- Server runs at `http://127.0.0.1:3000` by default. Use `node server.js --port 8080` to change.
 - The server does not survive reboots. The curl check in quick start restarts it if needed.
-- Do NOT start the server with a file path argument. Always start bare (`mdview`). Starting with a path locks the server to that directory.
+- Do NOT start the server with a file path argument. Always start bare (`node server.js`). Starting with a path locks the server to that directory.
 - Drag and drop any .md file onto the homepage to view it.
 - Zero external requests. All dependencies bundled locally.
