@@ -174,7 +174,8 @@ function getViewerHtml(filePath) {
       };
       const encodedPath = encodeURIComponent(boot.path);
       let showingFullPath = false;
-      let usedBootContent = false;
+      let source, retryTimer, lastText;
+      let pending = Promise.resolve();
 
       function showViewerChrome() {
         document.getElementById('drop-zone').classList.add('hidden');
@@ -206,105 +207,77 @@ function getViewerHtml(filePath) {
         msg.querySelector('.tagline').textContent = message || 'Unknown error';
         msg.querySelector('.drop-hint').textContent = boot.path;
         const retry = msg.querySelector('#mdview-retry');
-        if (retry) retry.onclick = function() {
-          serverLoad({ forceNetwork: true }).then(function() {
-            sseReady = true;
-            afterSuccessfulLoad();
-          }).catch(function(err) { showLoadError(err.message || String(err)); });
-        };
+        if (retry) retry.onclick = () => start();
       }
 
-      async function serverLoad(opts) {
-        const forceNetwork = opts && opts.forceNetwork;
-        let text;
-        if (!forceNetwork && !usedBootContent && boot.content != null && boot.error == null) {
-          text = boot.content;
-          usedBootContent = true;
-        } else {
-          const res = await fetch('/api/file?path=' + encodedPath, { cache: 'no-store' });
-          if (!res.ok) throw new Error(res.statusText || ('HTTP ' + res.status));
-          text = await res.text();
-        }
-        const content = document.getElementById('markdown-content');
-        const scrollTop = content ? content.parentElement.scrollTop : 0;
-        showViewerChrome();
-        await displayMarkdown(text);
-        lastModified = Date.now();
-        updateLastModified();
-        if (content) content.parentElement.scrollTop = scrollTop;
-      }
-
-      function afterSuccessfulLoad() {
-        setLiveStatus('live');
-        connectSSE();
-      }
-
-      // SSE: connect only after first content render.
-      // Chrome allows max 6 HTTP/1.1 connections per origin.
-      // Hidden tabs release SSE so visible tabs can load assets and events.
-      let evtSource = null;
-      let intentionalClose = false;
-      let sseReady = false;
-
-      function connectSSE() {
-        if (!sseReady || document.hidden) return;
-        if (evtSource) { evtSource.close(); evtSource = null; }
-        intentionalClose = false;
-        evtSource = new EventSource('/api/events?path=' + encodedPath);
-        evtSource.onmessage = async function(event) {
-          if (event.data === 'reload') {
-            try {
-              await serverLoad({ forceNetwork: true });
-              showStatus('Auto-refreshed', 1500);
-            } catch (err) {
-              console.error('Reload failed:', err);
-              showStatus('Auto-refresh failed', 2000);
-            }
+      // Serialize reads and async Mermaid renders so an older save cannot win.
+      function refresh() {
+        const stream = source;
+        pending = pending.then(async () => {
+          if (source !== stream) return;
+          const text = await readFile();
+          if (source !== stream) return;
+          if (text !== lastText) {
+            setLiveStatus('updating');
+            await displayMarkdown(text, true);
+            lastText = text;
+            if (source === stream) setLiveStatus('updated');
+          } else {
+            setLiveStatus('live');
           }
-        };
-        evtSource.onerror = function() {
-          if (evtSource) { evtSource.close(); evtSource = null; }
-          if (!intentionalClose && !document.hidden) {
-            setTimeout(connectSSE, 2000);
-          }
-        };
+        }).catch(() => {
+          if (source === stream) reconnect();
+        });
+        return pending;
       }
 
-      window.addEventListener('DOMContentLoaded', async function() {
-        if (boot.error) {
-          showLoadError(boot.error);
-          return;
-        }
-        try {
-          await serverLoad({ forceNetwork: false });
-          sseReady = true;
-          afterSuccessfulLoad();
-        } catch (err) {
-          console.error('Load failed:', err);
-          showLoadError(err.message || String(err));
-        }
-      });
+      async function readFile() {
+        const res = await fetch('/api/file?path=' + encodedPath, { cache: 'no-store' });
+        if (!res.ok) throw new Error(res.statusText);
+        return res.text();
+      }
 
-      window.refreshContent = async function() {
-        try {
-          await serverLoad({ forceNetwork: true });
-          showStatus('Refreshed', 1500);
-          sseReady = true;
-          connectSSE();
-        } catch (err) {
-          showStatus('Error refreshing', 2000);
-          showLoadError(err.message || String(err));
-        }
-      };
+      function disconnect() {
+        clearTimeout(retryTimer);
+        source?.close();
+        source = null;
+      }
 
-      document.addEventListener('visibilitychange', function() {
-        if (document.hidden) {
-          intentionalClose = true;
-          if (evtSource) { evtSource.close(); evtSource = null; }
-        } else if (sseReady) {
-          serverLoad({ forceNetwork: true }).catch(function(){});
-          connectSSE();
+      function reconnect() {
+        disconnect();
+        setLiveStatus('reconnecting');
+        retryTimer = setTimeout(connect, 2000);
+      }
+
+      function connect() {
+        if (document.hidden || source || lastText === undefined) return;
+        const stream = source = new EventSource('/api/events?path=' + encodedPath);
+        stream.onmessage = event => {
+          if (stream !== source) return;
+          // Catch edits made while hidden, disconnected or rendering the first page.
+          if (event.data === 'connected' || event.data === 'reload') refresh();
+        };
+        stream.onerror = () => { if (source === stream) reconnect(); };
+      }
+
+      async function start() {
+        try {
+          showViewerChrome();
+          setLiveStatus('connecting');
+          const text = boot.error ? await readFile() : boot.content;
+          await displayMarkdown(text);
+          lastText = text;
+          connect();
+        } catch (err) {
+          showLoadError(err.message);
         }
+      }
+
+      window.addEventListener('DOMContentLoaded', () => boot.error ? showLoadError(boot.error) : start());
+      window.refreshContent = () => source ? refresh() : connect();
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) disconnect();
+        else connect();
       });
     })();
     </script>`;
@@ -327,10 +300,9 @@ function getSessionViewerHtml(fileName) {
       const fileName = ${jsonForScript(fileName)};
 
       window.addEventListener('DOMContentLoaded', async function() {
-        await new Promise(r => setTimeout(r, 50));
-        const content = sessionStorage.getItem('mdview-content');
-        if (!content) {
-          document.getElementById('file-name').textContent = 'File not found in session';
+        const content = sessionStorage.getItem('mdview-content:' + fileName);
+        if (content === null) {
+          showStatus('File not found in this session. Choose it again.');
           return;
         }
         document.getElementById('drop-zone').classList.add('hidden');
@@ -338,13 +310,11 @@ function getSessionViewerHtml(fileName) {
         document.getElementById('file-name').textContent = fileName;
         setLiveStatus('static');
         await displayMarkdown(content);
-        lastModified = Date.now();
-        updateLastModified();
       });
 
       window.refreshContent = async function() {
-        const content = sessionStorage.getItem('mdview-content');
-        if (content) {
+        const content = sessionStorage.getItem('mdview-content:' + fileName);
+        if (content !== null) {
           await displayMarkdown(content);
           showStatus('Refreshed from session', 1500);
         }
