@@ -4,17 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>WIP Computer: Live .md Viewer</title>
-    <!-- Markdown parser (bundled, no CDN) -->
+    <!-- Core parsers always loaded. Mermaid/KaTeX load on demand. -->
     <script src="/vendor/marked.min.js"></script>
-    <!-- Syntax highlighting (bundled, no CDN) -->
     <link rel="stylesheet" href="/vendor/github.min.css" id="highlight-theme">
     <script src="/vendor/highlight.min.js"></script>
-    <!-- Mermaid for diagrams (bundled, no CDN) -->
-    <script src="/vendor/mermaid.min.js"></script>
-    <!-- KaTeX for math (bundled, no CDN) -->
-    <link rel="stylesheet" href="/vendor/katex.min.css">
-    <script src="/vendor/katex.min.js"></script>
-    <script src="/vendor/auto-render.min.js"></script>
     <style>
         :root {
             --bg-primary: #fcfbf9;
@@ -869,12 +862,84 @@
             }
         });
 
-        // Initialize Mermaid
-        mermaid.initialize({
-            startOnLoad: false,
-            theme: 'default',
-            securityLevel: 'loose'
-        });
+        let mermaidReady = null;
+        let katexReady = null;
+        let mermaidRenderSeq = 0;
+
+        function loadScript(src) {
+            return new Promise((resolve, reject) => {
+                const existing = document.querySelector(`script[src="${src}"]`);
+                if (existing) {
+                    if (existing.dataset.loaded === '1') {
+                        resolve();
+                        return;
+                    }
+                    if (existing.dataset.failed === '1') {
+                        existing.remove();
+                    } else {
+                        existing.addEventListener('load', () => resolve(), { once: true });
+                        existing.addEventListener('error', () => reject(new Error('Failed to load ' + src)), { once: true });
+                        return;
+                    }
+                }
+                const script = document.createElement('script');
+                script.src = src;
+                script.async = true;
+                script.onload = () => { script.dataset.loaded = '1'; resolve(); };
+                script.onerror = () => {
+                    script.dataset.failed = '1';
+                    script.remove();
+                    reject(new Error('Failed to load ' + src));
+                };
+                document.head.appendChild(script);
+            });
+        }
+
+        function ensureMermaid() {
+            if (!mermaidReady) {
+                mermaidReady = loadScript('/vendor/mermaid.min.js').then(() => {
+                    const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+                    mermaid.initialize({
+                        startOnLoad: false,
+                        theme: dark ? 'dark' : 'default',
+                        securityLevel: 'loose'
+                    });
+                }).catch((err) => {
+                    mermaidReady = null;
+                    throw err;
+                });
+            }
+            return mermaidReady;
+        }
+
+        function ensureKatex() {
+            if (!katexReady) {
+                if (!document.getElementById('katex-css')) {
+                    const css = document.createElement('link');
+                    css.id = 'katex-css';
+                    css.rel = 'stylesheet';
+                    css.href = '/vendor/katex.min.css';
+                    document.head.appendChild(css);
+                }
+                katexReady = loadScript('/vendor/katex.min.js')
+                    .then(() => loadScript('/vendor/auto-render.min.js'))
+                    .catch((err) => {
+                        katexReady = null;
+                        throw err;
+                    });
+            }
+            return katexReady;
+        }
+
+        function syncMermaidTheme() {
+            if (typeof mermaid === 'undefined') return;
+            const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+            mermaid.initialize({
+                startOnLoad: false,
+                theme: dark ? 'dark' : 'default',
+                securityLevel: 'loose'
+            });
+        }
 
         // Initialize
         document.addEventListener('DOMContentLoaded', () => {
@@ -1020,36 +1085,56 @@
                 hljs.highlightElement(block);
             });
 
-            // Render Mermaid diagrams
+            // Render Mermaid diagrams (lazy-load library; unique IDs survive reload)
             const mermaidBlocks = document.querySelectorAll('code.language-mermaid');
-            for (let i = 0; i < mermaidBlocks.length; i++) {
-                const block = mermaidBlocks[i];
-                const code = block.textContent;
-                const pre = block.parentElement;
-
+            if (mermaidBlocks.length > 0) {
                 try {
-                    const { svg } = await mermaid.render(`mermaid-${i}`, code);
-                    const div = document.createElement('div');
-                    div.className = 'mermaid';
-                    div.innerHTML = svg;
-                    pre.replaceWith(div);
+                    await ensureMermaid();
+                    const batch = ++mermaidRenderSeq;
+                    for (let i = 0; i < mermaidBlocks.length; i++) {
+                        const block = mermaidBlocks[i];
+                        const code = block.textContent;
+                        const pre = block.parentElement;
+                        try {
+                            const id = `mermaid-${batch}-${i}-${Math.random().toString(36).slice(2, 9)}`;
+                            const { svg } = await mermaid.render(id, code);
+                            const div = document.createElement('div');
+                            div.className = 'mermaid';
+                            div.innerHTML = svg;
+                            pre.replaceWith(div);
+                        } catch (err) {
+                            console.error('Mermaid rendering error:', err);
+                            const note = document.createElement('pre');
+                            note.className = 'mermaid-error';
+                            note.textContent = 'Mermaid diagram failed to render.';
+                            pre.replaceWith(note);
+                        }
+                    }
                 } catch (err) {
-                    console.error('Mermaid rendering error:', err);
+                    console.error('Mermaid load failed:', err);
+                    showStatus('Mermaid failed to load', 3000);
                 }
             }
 
-            // Render math equations with KaTeX (only if math delimiters are present)
+            // Render math with KaTeX only when delimiters are present
             const contentText = document.getElementById('markdown-content').textContent;
-            const hasMath = /\$\$/.test(contentText) || /\\\[/.test(contentText) || /\\\(/.test(contentText);
+            const hasMath = /\$\$/.test(contentText) || /\\\[/.test(contentText) || /\\\(/.test(contentText) || /\$[^$\n]+\$/.test(contentText);
             if (hasMath) {
-                renderMathInElement(document.getElementById('markdown-content'), {
-                    delimiters: [
-                        {left: '$$', right: '$$', display: true},
-                        {left: '\\[', right: '\\]', display: true},
-                        {left: '\\(', right: '\\)', display: false}
-                    ],
-                    throwOnError: false
-                });
+                try {
+                    await ensureKatex();
+                    renderMathInElement(document.getElementById('markdown-content'), {
+                        delimiters: [
+                            {left: '$$', right: '$$', display: true},
+                            {left: '\\[', right: '\\]', display: true},
+                            {left: '\\(', right: '\\)', display: false},
+                            {left: '$', right: '$', display: false}
+                        ],
+                        throwOnError: false
+                    });
+                } catch (err) {
+                    console.error('KaTeX load failed:', err);
+                    showStatus('Math rendering failed to load', 3000);
+                }
             }
 
             // Generate Table of Contents and show it
@@ -1316,11 +1401,10 @@
             const highlightTheme = document.getElementById('highlight-theme');
             if (newTheme === 'dark') {
                 highlightTheme.href = '/vendor/github-dark.min.css';
-                mermaid.initialize({ theme: 'dark' });
             } else {
                 highlightTheme.href = '/vendor/github.min.css';
-                mermaid.initialize({ theme: 'default' });
             }
+            syncMermaidTheme();
 
             // Re-render current content if loaded
             if (currentFile) {
@@ -1340,8 +1424,8 @@
                 const highlightTheme = document.getElementById('highlight-theme');
                 if (savedTheme === 'dark') {
                     highlightTheme.href = '/vendor/github-dark.min.css';
-                    mermaid.initialize({ theme: 'dark' });
                 }
+                syncMermaidTheme();
             }
             const savedStyle = localStorage.getItem('style');
             if (savedStyle) {
