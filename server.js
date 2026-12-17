@@ -12,7 +12,7 @@
 import { createServer } from "node:http";
 import { createServer as createTcpServer, connect as netConnect } from "node:net";
 import { readFileSync, watch, existsSync, statSync } from "node:fs";
-import { resolve, basename, dirname, join, extname } from "node:path";
+import { resolve, basename, dirname, join, extname, relative } from "node:path";
 import { exec } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
@@ -52,11 +52,15 @@ Works in all browsers (Safari, Chrome, Firefox).`);
 }
 
 // Validate that a file path is allowed. Returns the resolved path or null.
+// Use path.relative so a root of /project does not also allow /project-evil.
 function validateFilePath(filePath) {
   if (!filePath) return null;
   const resolved = resolve(filePath);
-  if (rootDir && !resolved.startsWith(rootDir + "/") && resolved !== rootDir) {
-    return null;
+  if (rootDir) {
+    const rel = relative(rootDir, resolved);
+    if (rel === ".." || rel.startsWith(`..${"/"}`) || rel.startsWith(`..${"\\"}`)) {
+      return null;
+    }
   }
   return resolved;
 }

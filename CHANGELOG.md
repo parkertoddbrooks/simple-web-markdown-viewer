@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.10 (2026-12-16)
+
+Harden `--root` with `path.relative` so sibling paths like `/project-evil` are not treated as inside `/project`.
+
 ## 1.2.9 (2026-12-16)
 
 Distribution: repo-first. Drop npm publish path from docs and mark `package.json` private. Clone and run `node server.js`.
