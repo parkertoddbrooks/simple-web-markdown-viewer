@@ -320,7 +320,7 @@ function getSessionViewerHtml(fileName) {
     <script>
     // Session mode: restore from sessionStorage, no live reload
     (function() {
-      const fileName = ${JSON.stringify(fileName)};
+      const fileName = ${jsonForScript(fileName)};
 
       window.addEventListener('DOMContentLoaded', async function() {
         await new Promise(r => setTimeout(r, 50));
